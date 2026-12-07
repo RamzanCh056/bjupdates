@@ -26,6 +26,7 @@ import '../widgets/role_switcher.dart';
 import '../widgets/app_badges.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import '../Stripe/premium_subscription_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   /// When null, shows the current user's profile (with Edit profile).
@@ -686,6 +687,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildProfileHeaderContent(myDocRef),
+          _buildPremiumBanner(),
           Container(
             decoration: BoxDecoration(
               border: Border(
@@ -743,6 +745,115 @@ class _ProfileScreenState extends State<ProfileScreen>
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPremiumBanner() {
+    if (_isPaid || _verified) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const PremiumSubscriptionScreen(),
+              ),
+            );
+          },
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.workspace_premium_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: const [
+                            Flexible(
+                              child: Text(
+                                'Get your blue tick',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(Icons.verified,
+                                color: Color(0xFF3B9EFF), size: 18),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Go Premium to unlock verification & more',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text(
+                      'Go Premium',
+                      style: TextStyle(
+                        color: Color(0xFF6D28D9),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:beatjerky/notification_services/build_notification_widget.dart';
 import 'package:beatjerky/screens/premium_plans/services/premium_plan_services.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:beatjerky/utils/app_toast.dart';
@@ -508,46 +509,13 @@ class _LabelValue extends StatelessWidget {
 }
 
 Future<void> cancelCurrentPlan() async {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  if (uid == null) return;
-
-  final firestore = FirebaseFirestore.instance;
-  final userRef = firestore.collection('usersData').doc(uid);
-
-  // 1️⃣ Get the user's active plan info
-  final userDoc = await userRef.get();
-  if (!userDoc.exists) return;
-
-  final userData = userDoc.data() as Map<String, dynamic>;
-  final String? plan = userData['paidPlan'] as String?;
-
-  // 2️⃣ If no active plan, do nothing
-  if (plan == null || plan == 'none') return;
-
-  // 3️⃣ Update user's current status
-  await userRef.update({
-    "isPaid": false,
-    "paidPlan": "none",
-    "planStartDate": null,
-    "planEndDate": null,
-    "expiryReminderSent": false,
-  });
-
-  // 4️⃣ Find the last (most recent) history record
-  final historyQuery = await userRef
-      .collection('planHistory')
-      .orderBy('planStartDate', descending: true)
-      .limit(1)
-      .get();
-
-  if (historyQuery.docs.isNotEmpty) {
-    final latestDoc = historyQuery.docs.first;
-    await latestDoc.reference.update({
-      "status": "cancelled",
-      "cancelledAt": FieldValue.serverTimestamp(),
-    });
-  }
-
+  // Cancellation runs SERVER-side (cancelPremium Cloud Function) because
+  // clearing the `verified` blue tick is NOT allowed from the client — it is
+  // locked in Firestore rules. The function downgrades the account fully
+  // (isPaid:false, subscription:"unpaid", verified:false, paidPlan:"none",
+  // planEndDate:null) and marks the latest plan-history entry cancelled.
+  final callable = FirebaseFunctions.instance.httpsCallable('cancelPremium');
+  await callable.call();
   debugPrint("✅ Subscription cancelled successfully");
 }
 

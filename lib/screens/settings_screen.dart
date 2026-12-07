@@ -1,5 +1,5 @@
 import 'package:beatjerky/screens/premium_plans/membership_history_screen.dart';
-import 'verification/get_verified_screen.dart';
+import 'package:beatjerky/Stripe/premium_subscription_screen.dart';
 import 'package:beatjerky/utils/app_toast.dart';
 
 import 'package:flutter/material.dart';
@@ -24,7 +24,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isPaid = false;
-  bool _verified = false;
   bool _loadingStatus = true;
   bool _driveConnected = false;
 
@@ -97,7 +96,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final data = doc.data()!;
         setState(() {
           _isPaid = data['isPaid'] ?? false;
-          _verified = data['verified'] ?? false;
           _loadingStatus = false;
         });
       } else {
@@ -154,45 +152,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _buyBlueTick(BuildContext context) {
-    if (!_verified) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: darkBackgroundPrimary,
-          title: const Text('Get verified first',
-              style: TextStyle(color: Colors.white)),
-          content: const Text(
-            'Premium is available to verified members. Request the verified '
-            'badge first — once an admin approves it, you can subscribe.',
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Later',
-                  style: TextStyle(color: Colors.white54)),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const GetVerifiedScreen()),
-                );
-              },
-              child: const Text('Get verified',
-                  style: TextStyle(color: Color(0xFFBB86FC))),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    // Verified → proceed to the subscription flow.
-    // Navigator.push(
-    //   context,
-    //   MaterialPageRoute(builder: (_) => const PremiumSubscriptionScreen()),
-    // );
+    // Subscription is the only path — a plan grants the verified blue tick.
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PremiumSubscriptionScreen()),
+    );
   }
 
   @override
@@ -262,21 +226,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Edit Profile',
                   subtitle: 'Update your info',
                   onTap: () => _goToEditProfile(context),
-                ),
-                const SizedBox(height: 28),
-                _sectionLabel('Verification'),
-                const SizedBox(height: 10),
-                _SettingsTile(
-                  icon: Icons.verified_rounded,
-                  iconBg: const Color(0xFF3B9EFF).withValues(alpha: 0.22),
-                  title: 'Get Verified',
-                  subtitle: 'Request the verified badge',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const GetVerifiedScreen(),
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 28),
                 _sectionLabel('Storage'),

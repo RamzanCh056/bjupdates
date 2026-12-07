@@ -1,4 +1,6 @@
 import 'package:beatjerky/screens/premium_plans/premium_widget/premium_plan_card.dart';
+import 'package:beatjerky/screens/premium_plans/services/premium_plan_services.dart';
+import 'package:beatjerky/utils/premium_status.dart';
 import 'package:beatjerky/utils/color.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -71,13 +73,15 @@ class _PremiumSubscriptionScreenState extends State<PremiumSubscriptionScreen> {
         final userData = querySnapshot.docs.first.data();
         final docRef = querySnapshot.docs.first.reference;
 
+        final bool premiumActive = PremiumStatus.isActive(userData);
         setState(() {
           _userData = userData;
-          _subscriptionStatus = userData['subscription'];
+          _subscriptionStatus =
+              premiumActive ? 'paid' : userData['subscription'];
         });
 
-        // Check subscription status
-        if (userData['subscription'] == 'paid') {
+        // Check subscription status (isPaid OR subscription=='paid', not expired)
+        if (premiumActive) {
           setState(() {
             _isLoading = false;
             _hasTrial = false;
@@ -196,6 +200,20 @@ class _PremiumSubscriptionScreenState extends State<PremiumSubscriptionScreen> {
         setState(() => _isSubscribing = false);
       }
     }
+  }
+
+  Widget _planCard(String plan, List<String> benefits) {
+    return PremiumPlanCard(
+      priceText: PremiumPlaneServices.planPriceLabel(plan),
+      benefits: benefits,
+      onButtonPressed: () {
+        PremiumPlaneServices().purchasePlan(
+          plan: plan,
+          context: context,
+          onSuccess: _checkUserSubscriptionStatus,
+        );
+      },
+    );
   }
 
   String _getHeaderTitle() {
@@ -645,20 +663,31 @@ class _PremiumSubscriptionScreenState extends State<PremiumSubscriptionScreen> {
                     if (_subscriptionStatus != 'paid')
                       const SizedBox(height: 12),
 
-                    // Monthly Plan (hide for paid users in guard mode?)
-                    if (_subscriptionStatus != 'paid')
-                      PremiumPlanCard(
-                        priceText: '\$5/Month',
-                        benefits: const [
-                          'Unlimited Feed Posts & Video Uploads',
-                          'Access All AI Features Instantly',
-                          'Add Unlimited Artists & Events',
-                          'Zero Ads, Ever',
-                          'Priority Access to New Features',
-                        ],
-                        onButtonPressed:
-                            _handleSubscribe, // Direct subscription handler
-                      ),
+                    // Plans (unified: oneday / monthly / yearly, each routed
+                    // through activatePremium so the blue tick is granted).
+                    if (_subscriptionStatus != 'paid') ...[
+                      _planCard('oneday', const [
+                        'Full premium access for 24 hours',
+                        'Verified blue tick while active',
+                        'All AI features unlocked',
+                        'Zero ads',
+                      ]),
+                      const SizedBox(height: 12),
+                      _planCard('monthly', const [
+                        'Unlimited Feed Posts & Video Uploads',
+                        'Access All AI Features Instantly',
+                        'Add Unlimited Artists & Events',
+                        'Verified blue tick while active',
+                        'Zero Ads, Ever',
+                      ]),
+                      const SizedBox(height: 12),
+                      _planCard('yearly', const [
+                        'Everything in Monthly',
+                        'Best value \u2014 billed once for 12 months',
+                        'Verified blue tick all year',
+                        'Priority access to new features',
+                      ]),
+                    ],
 
                     if (_subscriptionStatus != 'paid')
                       const SizedBox(height: 16),

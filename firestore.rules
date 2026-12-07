@@ -67,8 +67,14 @@ service cloud.firestore {
     // ── Profiles ──────────────────────────────────────────────────────────────
     match /usersData/{userId} {
       allow read: if signedIn();
-      allow create: if isSelf(userId);
-      allow update: if isSelf(userId) || isAdmin();
+      // `verified` (subscription blue tick) is NEVER client-writable — it is set
+      // only server-side by activatePremium / expireSubscriptions (Admin SDK) or
+      // by an admin. Clients may edit all their other profile fields.
+      allow create: if isSelf(userId)
+        && request.resource.data.get('verified', false) == false;
+      allow update: if isAdmin()
+        || (isSelf(userId)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']));
       allow delete: if isSelf(userId);
 
       match /planHistory/{historyId} {
@@ -457,6 +463,36 @@ service cloud.firestore {
         request.resource.data.labelUid == request.auth.uid;
       allow update, delete: if signedIn() &&
         (resource.data.labelUid == request.auth.uid || isAdmin());
+    }
+
+    // ── Show Mode bookings (web-first) ────────────────────────────────────────
+    match /bookings/{id} {
+      allow read: if signedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        resource.data.performerId == request.auth.uid ||
+        isAdmin());
+      allow create: if signedIn() &&
+        request.resource.data.requesterId == request.auth.uid;
+      allow update: if signedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        resource.data.performerId == request.auth.uid ||
+        isAdmin());
+      allow delete: if signedIn() && (
+        resource.data.requesterId == request.auth.uid || isAdmin());
+    }
+
+    // ── Show Mode tip ledger (web-first) ──────────────────────────────────────
+    match /tips/{id} {
+      allow read: if signedIn() && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid ||
+        isAdmin());
+      allow create: if signedIn() &&
+        request.resource.data.fromId == request.auth.uid;
+      allow update: if signedIn() && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid ||
+        isAdmin());
     }
 
     // ── Fallback: any other collection used by the app ────────────────────────

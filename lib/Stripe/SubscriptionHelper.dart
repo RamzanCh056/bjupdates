@@ -1,6 +1,7 @@
 // ignore_for_file: unused_element, unused_field
 
 import 'package:beatjerky/Stripe/premium_subscription_screen.dart';
+import 'package:beatjerky/utils/premium_status.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -49,7 +50,7 @@ class _SubscriptionGuardState extends State<SubscriptionGuard> {
     if (userData == null) return false;
 
     // First check if subscription is paid
-    if (userData['subscription'] == "paid") return false;
+    if (PremiumStatus.isActive(userData)) return false;
 
     // Check if user has trial end date
     if (userData.containsKey('trialEndDate')) {
@@ -99,7 +100,7 @@ class _SubscriptionGuardState extends State<SubscriptionGuard> {
     if (userData == null) return false;
 
     // Don't check if already paid
-    if (userData['subscription'] == "paid") return false;
+    if (PremiumStatus.isActive(userData)) return false;
 
     // Check using trialEndDate first
     if (userData.containsKey('trialEndDate')) {
@@ -148,7 +149,7 @@ class _SubscriptionGuardState extends State<SubscriptionGuard> {
         final userData = snapshot.data;
 
         // Check if user is paid
-        if (userData?['subscription'] == "paid") {
+        if (PremiumStatus.isActive(userData)) {
           return widget.child;
         }
 

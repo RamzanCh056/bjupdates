@@ -2251,7 +2251,9 @@ class _ReelsScreenState extends State<ReelsScreen> {
         return _buildReelsPageView(
           context,
           snapshot.data!.docs
-              .where((d) => (d.data() as Map<String, dynamic>)['hidden'] != true)
+              .where(
+                (d) => (d.data() as Map<String, dynamic>)['hidden'] != true,
+              )
               .toList(),
         );
       },
@@ -2474,12 +2476,12 @@ class _ReelsScreenState extends State<ReelsScreen> {
                                       BadgeStrip(
                                         verified:
                                             (userSnapshot.data!['verified'] ??
-                                                    false) ==
-                                                true,
+                                                false) ==
+                                            true,
                                         premium:
                                             (userSnapshot.data!['isPaid'] ??
-                                                    false) ==
-                                                true,
+                                                false) ==
+                                            true,
                                         size: usernameFontSize,
                                       ),
                                     ],

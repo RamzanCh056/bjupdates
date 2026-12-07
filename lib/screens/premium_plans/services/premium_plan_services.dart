@@ -1,43 +1,98 @@
 import 'package:beatjerky/notification_services/trigger_notification_services.dart';
-import 'package:beatjerky/stripe_payment/stripe_payment.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:beatjerky/utils/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart' as StripePkg;
 
 class PremiumPlaneServices {
+  /// Public entry point used by EVERY "Get Premium" button in the app
+  /// (Settings, Profile banner, Home banner, feature gates). Looks up the
+  /// plan price and runs the unified, server-verified purchase flow.
+  Future<void> purchasePlan({
+    required String plan, // 'oneday' | 'monthly' | 'yearly'
+    required BuildContext context,
+    VoidCallback? onSuccess,
+  }) async {
+    final priceCents = _planPriceCents[plan];
+    final amount = _planAmounts[plan];
+    if (priceCents == null || amount == null) {
+      AppToast.show('Unknown plan selected.', isError: true);
+      return;
+    }
+    await startStripeFlow(
+      priceCents: priceCents,
+      plan: plan,
+      amount: amount,
+      context: context,
+      onSuccess: onSuccess,
+    );
+  }
+
+  /// Display price for a plan (used by the plan cards).
+  static String planPriceLabel(String plan) {
+    switch (plan) {
+      case 'oneday':
+        return '\$2 / day';
+      case 'monthly':
+        return '\$19 / month';
+      case 'yearly':
+        return '\$199.99 / year';
+      default:
+        return '';
+    }
+  }
+
   Future<void> startStripeFlow({
     required int priceCents,
     required String plan,
     required double amount,
-    required BuildContext context, required Null Function() onSuccess,
+    required BuildContext context,
+    VoidCallback? onSuccess,
   }) async {
-    final stripeServices = StripeServices();
     try {
-      // Create a minimal payment sheet
-      final pi = await stripeServices.createPaymentIntent(
-        priceCents.toString(),
-      );
+      // 1) Create the PaymentIntent on the SERVER (Cloud Function). The Stripe
+      //    secret key stays on the server and is never shipped in the app.
+      final createCallable =
+          FirebaseFunctions.instance.httpsCallable('createPaymentIntent');
+      final createRes = await createCallable.call(<String, dynamic>{
+        'amount': priceCents,
+        'currency': 'usd',
+        'metadata': {'plan': plan},
+      });
+      final data = Map<String, dynamic>.from(createRes.data as Map);
+      final clientSecret = data['clientSecret'] as String?;
+      final paymentIntentId = data['paymentIntentId'] as String?;
+      if (clientSecret == null || paymentIntentId == null) {
+        AppToast.show('Could not start payment. Please try again.',
+            isError: true);
+        return;
+      }
+
+      // 2) Collect the card and confirm the payment with Stripe's sheet.
       await StripePkg.Stripe.instance.initPaymentSheet(
         paymentSheetParameters: StripePkg.SetupPaymentSheetParameters(
-          paymentIntentClientSecret: pi['client_secret'],
-          customFlow: true,
+          paymentIntentClientSecret: clientSecret,
           merchantDisplayName: 'BeatJerky',
         ),
       );
       await StripePkg.Stripe.instance.presentPaymentSheet();
 
-      await savePlanToFirebase(
-        plan: plan,
-        amount: amount,
-      );
+      // 3) Grant premium + the verified blue tick SERVER-side. activatePremium
+      //    re-verifies the Stripe payment, so the badge can't be faked.
+      final activateCallable =
+          FirebaseFunctions.instance.httpsCallable('activatePremium');
+      await activateCallable.call(<String, dynamic>{
+        'plan': plan,
+        'paymentIntentId': paymentIntentId,
+      });
 
-      final planText = _planLabel(plan);
-
-      final message = '$planText plan activated successfully!';
-
-      AppToast.show(message);
+      AppToast.show('${_planLabel(plan)} plan activated successfully!');
+      onSuccess?.call();
+    } on StripePkg.StripeException catch (e) {
+      AppToast.show(e.error.localizedMessage ?? 'Payment cancelled.',
+          isError: true);
     } catch (e) {
       AppToast.show('Payment failed: $e', isError: true);
     }
