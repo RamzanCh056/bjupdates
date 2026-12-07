@@ -86,10 +86,40 @@ class _LoginScreenState extends State<LoginScreen> {
       AppToast.show('Login successful');
     } on FirebaseAuthException catch (e) {
       EasyLoading.dismiss();
-      String msg = 'Login failed. Please try again.';
-      if (e.code == 'user-not-found') msg = 'No user found for that email.';
-      if (e.code == 'wrong-password') msg = 'Wrong password provided.';
+      log('Login FirebaseAuthException: ${e.code} | ${e.message}');
+      String msg;
+      switch (e.code) {
+        case 'user-not-found':
+          msg = 'No account found for that email.';
+          break;
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'INVALID_LOGIN_CREDENTIALS':
+          msg = 'Incorrect email or password.';
+          break;
+        case 'invalid-email':
+          msg = 'That email address is not valid.';
+          break;
+        case 'user-disabled':
+          msg = 'This account has been disabled.';
+          break;
+        case 'too-many-requests':
+          msg = 'Too many attempts. Please wait a moment and try again.';
+          break;
+        case 'operation-not-allowed':
+          msg = 'Email/password sign-in is not enabled for this app.';
+          break;
+        case 'network-request-failed':
+          msg = 'Network error. Check your connection and try again.';
+          break;
+        default:
+          msg = 'Login failed. Please try again.';
+      }
       AppToast.show(msg, isError: true);
+    } catch (e) {
+      EasyLoading.dismiss();
+      log('Login unexpected error: $e');
+      AppToast.show('Something went wrong. Please try again.', isError: true);
     } finally {
       setState(() => _isLoading = false);
     }
